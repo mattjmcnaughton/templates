@@ -17,7 +17,7 @@ CORE_FILES = [
     "src/main.tsx", "src/index.css", "src/vite-env.d.ts",
     "src/routes/__root.tsx", "src/routes/index.tsx",
     "src/components/PendingButton.tsx", "src/hooks/.gitkeep",
-    "src/lib/writes.ts", "tests/requests.ts", "tests/clock.ts",
+    "src/lib/writes.ts", "src/lib/composerKeys.ts", "tests/requests.ts", "tests/clock.ts",
     "src/lib/api.ts",
     "public/vite.svg",
     "tests/setup.ts", "tests/integration/render.test.tsx", "tests/e2e/smoke.spec.ts",

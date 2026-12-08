@@ -150,3 +150,13 @@ and never an unconfirmed result; and routes are code-split. python-web's
 `docs/development.md` "Measure first" section explains them, with the
 `counted_get` SQL-count helper for the backend.
 
+## Agent chat boxes
+
+Every app with an agent chat box wires its `<textarea>` to `sendOnEnter`
+(`src/lib/composerKeys.ts`), so all of them answer keys the same way: Enter
+sends, Shift+Enter starts a new line, Enter that confirms an input-method
+candidate never sends (`isComposing` or keyCode 229), and on a touch screen
+return starts a new line while the Send button sends. Give the box a Send
+button that is always shown on touch screens and let it grow with its text up
+to a max height, for example `field-sizing: content` with a `max-height`.
+
