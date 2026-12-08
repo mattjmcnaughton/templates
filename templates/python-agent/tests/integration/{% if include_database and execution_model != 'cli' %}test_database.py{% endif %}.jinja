@@ -1,0 +1,11 @@
+"""The app reaches a real, migrated database."""
+
+from fastapi.testclient import TestClient
+
+from {{ package_name }}.app import app
+
+
+def test_readyz_is_ready_on_a_migrated_database(database: str) -> None:
+    response = TestClient(app).get("/readyz")
+    assert response.status_code == 200, response.json()
+    assert response.json() == {"status": "ready"}
