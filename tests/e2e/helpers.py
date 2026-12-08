@@ -109,3 +109,11 @@ def assert_ci_cancels_superseded_runs(path: Path):
     assert "permissions:\n  contents: read" in content
     assert "group: ci-${{ github.ref }}" in content
     assert "cancel-in-progress: true" in content
+
+
+def assert_privacy_guardrails(path: Path):
+    """Assert CI scans history for secrets and CLAUDE.md states the rule."""
+    ci = (path / ".github" / "workflows" / "ci.yml").read_text()
+    assert "fetch-depth: 0" in ci
+    assert "gitleaks" in ci and "git --redact" in ci
+    assert "Only synthetic data" in (path / "CLAUDE.md").read_text()

@@ -32,6 +32,10 @@ CLAUDE.md answers **"how do I work in this codebase?"** — not "what is this pr
 
 <3-5 bullets: layering rules, patterns, things NOT to do>
 
+## Privacy and committing
+
+<only synthetic data and no credentials in Git; what CI and `just gate` check>
+
 ## More Information
 
 - `docs/architecture.md` — read before adding new modules or changing the layering

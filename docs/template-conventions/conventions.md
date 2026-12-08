@@ -21,7 +21,8 @@ Every template asks these questions:
 | CI | GitHub Actions, always |
 | CLAUDE.md | Always generated. AGENTS.md is a symlink to CLAUDE.md. |
 | Dockerfile | Included for service, web, and agent types. Not for lib or cli. |
-| Pre-commit hooks | Not included |
+| Pre-commit hooks | Not included. Secret and personal-data checks run in CI (gitleaks over full history) and, for Python templates, in `just gate` (`tests/unit/test_synthetic_data_only.py`) |
+| Privacy | Generated CLAUDE.md states that only synthetic data and no credentials may be committed |
 | `.editorconfig` | Always included |
 | `.gitignore` | Always included (language-specific content) |
 | `.env.example` | Included for all types except lib |

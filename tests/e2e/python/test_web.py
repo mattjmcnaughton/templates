@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from tests.e2e.helpers import BASE_ANSWERS, assert_ci_cancels_superseded_runs, assert_suites_have_tests, assert_bootstrap_target, assert_exclude_newer_stamped, assert_files_absent, assert_files_exist, assert_no_raw_jinja, assert_symlink
+from tests.e2e.helpers import BASE_ANSWERS, assert_ci_cancels_superseded_runs, assert_privacy_guardrails, assert_suites_have_tests, assert_bootstrap_target, assert_exclude_newer_stamped, assert_files_absent, assert_files_exist, assert_no_raw_jinja, assert_symlink
 
 pytestmark = pytest.mark.python_web
 
@@ -72,6 +72,10 @@ class TestMinimal:
 
     def test_ci_cancels_superseded_runs(self):
         assert_ci_cancels_superseded_runs(self.dest)
+
+    def test_privacy_guardrails(self):
+        assert_privacy_guardrails(self.dest)
+        assert_files_exist(self.dest, ["tests/unit/test_synthetic_data_only.py"])
 
     def test_ci_has_no_database_service(self):
         content = (self.dest / ".github/workflows/ci.yml").read_text()

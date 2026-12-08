@@ -40,6 +40,23 @@ tests/
 - All config is in `pyproject.toml` — no separate config files.
 - Version is defined in `pyproject.toml` and read via `importlib.metadata`.
 
+## Privacy and committing
+
+**Only synthetic data and no credentials may be committed.** Assume the repository is
+public. Everything in Git (source, tests, fixtures, mocks, docs, screenshots,
+recordings, commit messages and PR text) must be invented for the purpose:
+
+- Never commit data read from production, a live deployment, its database or a
+  provider: exports, dumps, API responses, traces or logs, even "anonymized".
+- Use `example.test` addresses and invented names, amounts and dates. Do not derive
+  examples from anyone's real data.
+- Record screenshots and demos only against synthetic data.
+- Never commit credentials: tokens, API keys, client secrets, connection strings.
+- Stage explicit paths and read the staged diff before committing. A later deletion
+  commit does not remove a leak from history.
+
+`tests/unit/test_synthetic_data_only.py` (in `just gate`) rejects tracked exports, dumps, recordings, key files, non-example emails and common credential formats, and CI runs gitleaks over the whole history. Neither can tell a real name or amount from an invented one, so the rule still applies.
+
 ## More Information
 
 - `docs/architecture.md` — read before adding new modules or changing project structure
