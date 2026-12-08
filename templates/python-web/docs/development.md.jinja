@@ -112,6 +112,40 @@ Integration tests that take the `database` fixture run against a real, migrated
 database (`tests/integration/conftest.py`).{% if database_type == "postgres" %} Set `TEST_DATABASE_URL` to a scratch
 Postgres database to run them locally; CI provides one.{% endif %}
 {% endif %}
+## Measure first
+
+Speed problems in these apps came from work a screen did not need, not from slow
+code: reads for data the screen never shows, a full refresh after every small
+write, a session request before each write, and endpoints that return a whole
+history. Measure before changing anything, and pin the result in a test.
+
+- **Count requests per screen.** `tests/requests.ts` in the frontend records every
+  `fetch`; assert the exact GETs a cold screen makes (`reads(requests)`), so a new
+  read is a deliberate change to that list.
+{%- if include_database %}
+- **Count SQL per request.** `counted_get` in `tests/integration/read_cost.py`
+  returns a response and its statement count. Compare a small and a larger
+  synthetic dataset: the count should not grow with the number of rows.
+{%- endif %}
+- **Check the bundle.** `pnpm build` prints each chunk's size. Routes split
+  automatically; load heavy panels and libraries that a screen opens later
+  (an editor, charts, Markdown) with `React.lazy`.
+- Prefer these repeatable counts to wall-clock limits in tests.
+
+Patterns that keep screens fast:
+
+- After a write, apply the server's reply to the one query it changed and re-read
+  only that query (`useConfirmedWrite` in `src/lib/writes.ts`).
+- Writes reuse the session the page loaded (`apiWrite` in `src/lib/api.ts`), and
+  retry once with the same idempotency key when the session or CSRF token is
+  stale.
+- Show a pending state ("Saving…") and never a result the server has not
+  confirmed, above all for money, health or other records people rely on. A lost
+  response may have saved, so say "not confirmed" and re-read.
+- Never load a whole list to pick from it. Give pickers a search endpoint,
+  `GET /api/<things>?q=<text>&limit=50`, called on demand (debounced), and check
+  the choice again on the server when the write arrives.
+
 ## Deploying
 
 The app deploys to an Amp Box with `amp boxes deploy`; follow [box-operations.md](box-operations.md).

@@ -138,3 +138,15 @@ When composed into a `-web` template, these targets are invoked by the parent ju
 - **HTTP client:** Plain fetch via `src/lib/api.ts`.
 - **Dockerfile:** Caddy (non-root, port 8080).
 - **CI:** Runs `gate-expensive`. Does not run `gate-external`.
+
+## Speed defaults
+
+Every scaffold starts with the patterns that kept the apps fast, after accanto's
+audit: `tests/requests.ts` records requests so tests can pin each screen's read
+budget; `apiWrite` reuses the loaded session and retries once on a stale session
+or CSRF token with the same idempotency key; `useConfirmedWrite` applies the
+server's reply to one query and re-reads only it; `PendingButton` shows "Saving…"
+and never an unconfirmed result; and routes are code-split. python-web's
+`docs/development.md` "Measure first" section explains them, with the
+`counted_get` SQL-count helper for the backend.
+

@@ -3,9 +3,16 @@
 from fastapi.testclient import TestClient
 
 from {{ package_name }}.app import app
+from tests.integration.read_cost import counted_get
 
 
 def test_readyz_is_ready_on_a_migrated_database(database: str) -> None:
     response = TestClient(app).get("/readyz")
     assert response.status_code == 200, response.json()
     assert response.json() == {"status": "ready"}
+
+
+def test_readyz_runs_a_bounded_number_of_statements(database: str) -> None:
+    body, statements = counted_get(TestClient(app), "/readyz")
+    assert body == {"status": "ready"}
+    assert 1 <= statements <= 2

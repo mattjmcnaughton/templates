@@ -1,0 +1,33 @@
+"""Count SQL statements at the HTTP boundary, without recording SQL or values.
+
+Use it to pin how much database work a screen's reads do, and to check that the
+count does not grow with the data:
+
+    body, statements = counted_get(client, "/api/items")
+    assert statements <= 3
+"""
+
+from typing import Any
+
+from fastapi.testclient import TestClient
+from sqlalchemy import event
+
+from {{ package_name }} import db
+
+
+def counted_get(client: TestClient, path: str) -> tuple[Any, int]:
+    """GET ``path`` and return its JSON body and how many statements it ran."""
+    statements = 0
+
+    def count(*_: object) -> None:
+        nonlocal statements
+        statements += 1
+
+    engine = db.engine.sync_engine
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        response = client.get(path)
+        response.raise_for_status()
+        return response.json(), statements
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
