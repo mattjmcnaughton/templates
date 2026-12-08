@@ -26,7 +26,11 @@ it("sends on Enter, with or without Cmd or Ctrl, keeping the line breaks typed",
   expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
   fireEvent.keyDown(box, { key: "Enter", metaKey: true });
   fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
-  expect(sent).toEqual(["First line\nsecond line", "First line\nsecond line", "First line\nsecond line"]);
+  expect(sent).toEqual([
+    "First line\nsecond line",
+    "First line\nsecond line",
+    "First line\nsecond line",
+  ]);
 });
 
 it("leaves Shift+Enter, a composing Enter and return on a touch screen to the box", () => {
