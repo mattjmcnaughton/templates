@@ -36,8 +36,21 @@ copier copy --trust path/to/templates/frontend-react src/{{ package_name }}/web/
 docker compose up -d
 
 # Run migrations
-uv run alembic upgrade head
+just migrate
 ```
+{% endif %}{% if include_database %}
+## Migrations
+
+`just migration "add items"` writes the next numbered migration (`0001`, `0002`, …)
+from model changes. When code starts to need a migration, set `MIN_SCHEMA_REVISION`
+in `routers/health.py` to its number in the same commit: `/readyz` answers 503
+`schema incompatible` while the database is behind it, so that code never takes
+traffic early.
+
+Migrate before deploying the code that needs it, and keep each migration
+expand-only (add tables, nullable columns, indexes) so the running code keeps
+working on the new schema. To drop or rename something, first deploy code that
+works with both schemas, then migrate, then remove the old path.
 {% endif %}
 ## Running Locally
 

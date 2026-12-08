@@ -121,7 +121,20 @@ bootstrap-fe:
         exit 0
     fi
     cd "{{ "{{" }}fe_dir{{ "}}" }}" && pnpm install
+{% if include_database %}
+# Migrate the database in DATABASE_URL to the latest schema
+migrate:
+    uv run alembic upgrade head
 
+# Create the next numbered migration from model changes (just migration "add items")
+migration message:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    last=$(ls alembic/versions | grep -oE '^[0-9]{4}' | sort | tail -n 1 || true)
+    next=$(printf '%04d' $((10#${last:-0} + 1)))
+    uv run alembic revision --autogenerate --rev-id "$next" -m "{{ "{{" }}message{{ "}}" }}"
+    echo "Created migration $next. Set MIN_SCHEMA_REVISION in routers/health.py once the code needs it."
+{% endif %}
 # Start backend dev server
 dev-be:
     uv run uvicorn {{ package_name }}.app:app --reload
