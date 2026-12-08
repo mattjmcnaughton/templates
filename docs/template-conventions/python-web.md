@@ -8,6 +8,7 @@ A full-stack web application (FastAPI backend + React frontend). Inherits all co
 | -------- | ---- | ------- | ----------- |
 | `include_database` | bool | false | Include database support (SQLAlchemy async, Alembic) |
 | `database_type` | choice | postgres | Postgres or SQLite (only if `include_database`) |
+| `include_auth` | bool | false | Browser sign-in: OIDC with PKCE (such as Auth0), a case-insensitive email allowlist, digest-only database sessions, CSRF on writes, `__Host-` cookies on HTTPS (only if `include_database`) |
 | `include_clients` | bool | false | Scaffold a `clients/` module for external API/service clients |
 
 ## Dependencies

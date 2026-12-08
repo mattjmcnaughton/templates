@@ -9,7 +9,8 @@ from sqlalchemy.orm import DeclarativeBase
 
 class Base(DeclarativeBase):
     """Declarative base shared by every ORM model in this project."""
-{% if include_auth %}
+{%- if include_auth %}
+
 
 from {{ package_name }}.models.auth import BrowserSession, LoginTransaction, User  # noqa: E402
 

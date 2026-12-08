@@ -35,6 +35,22 @@ Configuration lives on the deployment, never in Git. From an orb, set it with
 `manage_amp` (topics `secrets` and `environment_variables`, scope `box`, with the Box
 and deployment); changes take effect on the next deploy. Amp sets `PORT`,
 `AMP_DEPLOYMENT_URL` and `AMP_DEPLOYMENT_DATA_DIRECTORY` itself.
+{%- if include_auth %}
+
+Sign-in (OIDC, such as an Auth0 application with the callback
+`<deployment URL>/api/auth/callback`):
+
+- Secrets `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_ALLOWED_EMAILS` (a JSON list,
+  such as `["me@example.com"]`; case does not matter) and `BROWSER_CSRF_SECRET`
+  (32+ random characters).
+- Environment variable `OIDC_ISSUER`, exactly as the discovery document reports it,
+  with the trailing `/`.
+- The browser origin defaults to `AMP_DEPLOYMENT_URL`. A public HTTPS origin turns
+  off `/docs` and `/openapi.json` and uses `__Host-` cookies.
+
+To let someone in, add their email to `OIDC_ALLOWED_EMAILS` and redeploy. A person
+sent back to `/?refused=1` has an unverified email or one not on the list.
+{%- endif %}
 {%- if include_database and database_type == "postgres" %}
 
 - Secret `DATABASE_URL`: the `{{ package_name }}_app` URL on Neon's direct (not pooled)

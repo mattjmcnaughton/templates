@@ -1,0 +1,142 @@
+"""Browser sign-in routes and the signed-in-user dependency."""
+
+import hmac
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse, Response
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from {{ package_name }}.config import Settings
+from {{ package_name }}.db import get_session
+from {{ package_name }}.models import User
+from {{ package_name }}.services import auth
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+
+
+def cookie_name(config: Settings, name: str) -> str:
+    """``__Host-`` on a public HTTPS origin: Secure, no Domain, Path=/."""
+    return ("__Host-" if config.is_production else "") + name
+
+
+def set_cookie(
+    response: Response, config: Settings, name: str, value: str, max_age: int
+) -> None:
+    response.set_cookie(
+        cookie_name(config, name),
+        value,
+        max_age=max_age,
+        path="/",
+        secure=config.is_production,
+        httponly=True,
+        samesite="lax",
+    )
+
+
+def clear_cookie(response: Response, config: Settings, name: str) -> None:
+    """Delete with the same attributes it was set with. Browsers ignore a
+    ``__Host-`` deletion without ``Secure``, which leaves the cookie in place."""
+    response.delete_cookie(
+        cookie_name(config, name),
+        path="/",
+        secure=config.is_production,
+        httponly=True,
+        samesite="lax",
+    )
+
+
+def no_store(response: Response) -> Response:
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+async def current_user(request: Request, session: Session) -> User:
+    """The signed-in User. Writes also need a same-origin CSRF token."""
+    config = request.app.state.settings
+    token = request.cookies.get(cookie_name(config, "session"))
+    if not token:
+        raise HTTPException(401, "Sign in first.")
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        expected = auth.csrf_token(token, config)
+        if request.headers.get("origin") != config.browser_origin.rstrip(
+            "/"
+        ) or not hmac.compare_digest(
+            request.headers.get("x-csrf-token", "").encode(), expected.encode()
+        ):
+            raise HTTPException(403, "Refresh the page before trying again.")
+    user = await auth.resolve_session(session, token, config)
+    if user is None:
+        raise HTTPException(401, "Sign in first.")
+    return user
+
+
+CurrentUser = Annotated[User, Depends(current_user)]
+
+
+@router.get("/login")
+async def login(request: Request, session: Session) -> Response:
+    provider = request.app.state.oidc_provider
+    provider.configured()
+    state, binding, nonce, verifier = await auth.begin_login(session)
+    try:
+        url = await provider.authorization_url(state, nonce, verifier)
+    except Exception:
+        raise HTTPException(503, "Sign-in provider is unavailable.") from None
+    response = no_store(RedirectResponse(url, status_code=302))
+    set_cookie(response, request.app.state.settings, "login", binding, 600)
+    return response
+
+
+@router.get("/callback")
+async def callback(request: Request, session: Session) -> Response:
+    config = request.app.state.settings
+    query = request.query_params
+    # Keep the authorization code out of any access log.
+    request.scope["query_string"] = b""
+    state, code = query.get("state"), query.get("code")
+    binding = request.cookies.get(cookie_name(config, "login"))
+    if not state or not binding:
+        raise HTTPException(401, "Sign-in expired or is invalid. Start again.")
+    transaction = await auth.consume_login(session, state, binding)
+    if not code or query.get("error"):
+        raise HTTPException(401, "Sign-in was not completed. Start again.")
+    try:
+        claims = await request.app.state.oidc_provider.identity(
+            code, transaction.nonce, transaction.verifier
+        )
+    except Exception:
+        raise HTTPException(401, "Sign-in could not be verified.") from None
+    if not auth.admitted(claims, config):
+        response = no_store(RedirectResponse("/?refused=1", status_code=303))
+        clear_cookie(response, config, "login")
+        return response
+    token = await auth.admit_identity(session, claims, config)
+    response = no_store(RedirectResponse("/", status_code=303))
+    set_cookie(response, config, "session", token, config.session_hours * 3600)
+    clear_cookie(response, config, "login")
+    return response
+
+
+@router.get("/session")
+async def current_session(request: Request, user: CurrentUser) -> Response:
+    """Who is signed in, and the CSRF token their writes send as X-CSRF-Token."""
+    config = request.app.state.settings
+    token = request.cookies[cookie_name(config, "session")]
+    return no_store(
+        JSONResponse(
+            {"email": user.email, "csrf_token": auth.csrf_token(token, config)}
+        )
+    )
+
+
+@router.post("/logout")
+async def logout(request: Request, session: Session, user: CurrentUser) -> Response:
+    config = request.app.state.settings
+    await auth.revoke_session(session, request.cookies[cookie_name(config, "session")])
+    response = no_store(JSONResponse({"signed_out": True}))
+    clear_cookie(response, config, "session")
+    return response

@@ -7,6 +7,20 @@
 | GET | `/healthz` | Liveness probe — returns 200 if the process is alive |
 | GET | `/readyz` | Readiness probe — returns 200 if the service is ready to accept traffic |
 
+{% if include_auth -%}
+## Sign-in
+
+| Method | Path | Description |
+| ------ | ---- | ----------- |
+| GET | `/api/auth/login` | Starts OIDC sign-in (PKCE); 503 until sign-in is configured |
+| GET | `/api/auth/callback` | Finishes sign-in; admits verified, allowlisted emails |
+| GET | `/api/auth/session` | The signed-in email and the CSRF token |
+| POST | `/api/auth/logout` | Ends the session |
+
+Routes that take `CurrentUser` (`routers/auth.py`) need the session cookie. Their
+writes also need `Origin` to match the app and `X-CSRF-Token` from `/api/auth/session`.
+
+{% endif -%}
 ## Endpoints
 
 Add API endpoint documentation here as you build out the service.

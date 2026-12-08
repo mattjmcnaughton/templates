@@ -1,0 +1,105 @@
+"""Sign-in admission, sessions and CSRF against a real database.
+
+A fake provider stands in for the OIDC issuer: the ``code`` names which
+identity signs in.
+"""
+
+from collections.abc import Callable
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from fastapi.testclient import TestClient
+
+from {{ package_name }}.app import create_app
+from {{ package_name }}.config import Settings
+
+ISSUER = "https://issuer.example/"
+ORIGIN = "https://app.example"
+
+
+def identity(sub: str, email: str, verified: bool = True) -> dict:
+    return {"iss": ISSUER, "sub": sub, "email": email, "email_verified": verified}
+
+
+class FakeOIDC:
+    identities = {
+        "author": identity("auth0|author", "Author@Example.com"),
+        "shouty": identity("auth0|shouty", "SECOND@EXAMPLE.COM"),
+        "stranger": identity("auth0|stranger", "stranger@example.com"),
+        "unverified": identity("auth0|unverified", "author@example.com", False),
+    }
+
+    def configured(self) -> None:
+        pass
+
+    async def authorization_url(self, state: str, nonce: str, verifier: str) -> str:
+        return f"{ISSUER}authorize?state={state}"
+
+    async def identity(self, code: str, nonce: str, verifier: str) -> dict:
+        return self.identities[code]
+
+
+@pytest.fixture
+def sign_in(database: str) -> Callable[[str], TestClient]:
+    config = Settings(
+        browser_origin=ORIGIN,
+        browser_csrf_secret="x" * 32,
+        oidc_issuer=ISSUER,
+        oidc_client_id="client",
+        # Mixed case on purpose: matching must ignore it on both sides.
+        oidc_allowed_emails=["author@example.com", "Second@Example.com"],
+    )
+    app = create_app(config, oidc_provider=FakeOIDC())
+
+    def _sign_in(code: str) -> TestClient:
+        client = TestClient(app, base_url=ORIGIN, follow_redirects=False)
+        login = client.get("/api/auth/login")
+        state = parse_qs(urlsplit(login.headers["location"]).query)["state"][0]
+        done = client.get(f"/api/auth/callback?state={state}&code={code}")
+        assert done.status_code == 303
+        if done.headers["location"] == "/":
+            csrf = client.get("/api/auth/session").json()["csrf_token"]
+            client.headers.update({"origin": ORIGIN, "x-csrf-token": csrf})
+        return client
+
+    return _sign_in
+
+
+def test_allowlisted_emails_are_admitted_whatever_their_case(sign_in) -> None:
+    for code in ("author", "shouty"):
+        assert sign_in(code).get("/api/auth/session").status_code == 200
+
+
+def test_unlisted_and_unverified_emails_get_no_session(sign_in) -> None:
+    for code in ("stranger", "unverified"):
+        client = sign_in(code)
+        assert "__Host-session" not in client.cookies
+        assert client.get("/api/auth/session").status_code == 401
+
+
+def test_login_state_is_single_use(sign_in) -> None:
+    client = sign_in("author")
+    login = client.get("/api/auth/login")
+    state = parse_qs(urlsplit(login.headers["location"]).query)["state"][0]
+    first = client.get(f"/api/auth/callback?state={state}&code=author")
+    assert first.status_code == 303
+    replay = client.get(f"/api/auth/callback?state={state}&code=author")
+    assert replay.status_code == 401
+
+
+def test_writes_need_the_csrf_token(sign_in) -> None:
+    client = sign_in("author")
+    client.headers.pop("x-csrf-token")
+    assert client.post("/api/auth/logout").status_code == 403
+
+
+def test_logout_clears_the_host_cookie_so_browsers_drop_it(sign_in) -> None:
+    client = sign_in("author")
+    response = client.post("/api/auth/logout")
+    assert response.status_code == 200
+    # Browsers ignore a __Host- deletion without Secure and Path=/.
+    cleared = response.headers["set-cookie"]
+    assert cleared.startswith('__Host-session=""')
+    assert "Secure" in cleared
+    assert "Path=/" in cleared
+    assert client.get("/api/auth/session").status_code == 401

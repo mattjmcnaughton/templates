@@ -52,6 +52,14 @@ database_type:
     sqlite: sqlite
   when: "{{ include_database }}"
 
+include_auth:
+  type: bool
+  default: false
+  help: >-
+    Include browser sign-in: OIDC with PKCE (such as Auth0), an email
+    allowlist, database-backed sessions and CSRF protection
+  when: "{{ include_database }}"
+
 include_clients:
   type: bool
   default: false

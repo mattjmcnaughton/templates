@@ -339,3 +339,51 @@ class TestOtelEnabled:
 
     def test_no_raw_jinja(self):
         assert_no_raw_jinja(self.dest)
+
+
+class TestAuth:
+    """python-web with browser sign-in."""
+
+    @pytest.fixture(autouse=True)
+    def setup(self, copier_copy):
+        self.dest = copier_copy(
+            TEMPLATE,
+            dest_name="auth",
+            include_database=True,
+            database_type="postgres",
+            include_auth=True,
+            **BASE_ANSWERS,
+        )
+
+    def test_auth_files_exist(self):
+        assert_files_exist(self.dest, [
+            f"src/{PKG}/oidc.py", f"src/{PKG}/models/auth.py",
+            f"src/{PKG}/services/auth.py", f"src/{PKG}/routers/auth.py",
+            "alembic/versions/0001_sign_in.py",
+            "tests/integration/test_auth.py", "tests/unit/test_auth_config.py",
+        ])
+
+    def test_no_raw_jinja(self):
+        assert_no_raw_jinja(self.dest)
+
+    def test_allowlist_is_case_insensitive(self):
+        content = (self.dest / f"src/{PKG}/config.py").read_text()
+        assert "casefold()" in content
+
+    def test_cookie_deletion_keeps_secure(self):
+        content = (self.dest / f"src/{PKG}/routers/auth.py").read_text()
+        clear = content[content.index("def clear_cookie"):content.index("def no_store")]
+        assert "secure=config.is_production" in clear
+        assert 'path="/"' in clear
+
+    def test_auth_deps_and_env(self):
+        assert "authlib" in (self.dest / "pyproject.toml").read_text()
+        assert "OIDC_ALLOWED_EMAILS" in (self.dest / ".env.example").read_text()
+
+
+def test_auth_files_absent_without_auth(copier_copy):
+    dest = copier_copy(TEMPLATE, dest_name="noauth", include_database=True, **BASE_ANSWERS)
+    assert_files_absent(dest, [
+        f"src/{PKG}/oidc.py", f"src/{PKG}/routers/auth.py",
+        "alembic/versions/0001_sign_in.py", "tests/integration/test_auth.py",
+    ])

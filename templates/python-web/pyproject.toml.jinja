@@ -40,6 +40,11 @@ dependencies = [
 {%- if enable_otel %}
     "opentelemetry-instrumentation-sqlalchemy>=0.44b0",
 {%- endif %}
+{%- if include_auth %}
+    "authlib>=1.6",
+    "joserfc>=1.0",
+    "httpx>=0.28",
+{%- endif %}
 {%- endif %}
 ]
 

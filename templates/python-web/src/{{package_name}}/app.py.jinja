@@ -4,8 +4,16 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+{% if include_auth -%}
+from {{ package_name }}.config import Settings, settings
+{% endif -%}
 from {{ package_name }}.logging import configure_logging
+{%- if include_auth %}
+from {{ package_name }}.oidc import OIDCProvider
+from {{ package_name }}.routers import auth, health
+{%- else %}
 from {{ package_name }}.routers import health
+{%- endif %}
 {%- if enable_otel %}
 from {{ package_name }}.telemetry import setup_telemetry
 {%- endif %}
@@ -19,6 +27,23 @@ async def lifespan(app: FastAPI):
     yield
 
 
+{% if include_auth -%}
+def create_app(config: Settings = settings, oidc_provider=None) -> FastAPI:
+    """Create and configure the FastAPI application."""
+    # The API docs describe every route; a public deployment does not serve them.
+    docs = not config.is_production
+    app = FastAPI(
+        title="{{ project_name }}",
+        description="{{ project_description }}",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if docs else None,
+    )
+    app.state.settings = config
+    app.state.oidc_provider = oidc_provider or OIDCProvider(config)
+{% else -%}
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     app = FastAPI(
@@ -27,10 +52,14 @@ def create_app() -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
     )
+{% endif -%}
 {% if enable_otel %}
     setup_telemetry(app)
 {% endif %}
     app.include_router(health.router)
+{%- if include_auth %}
+    app.include_router(auth.router)
+{%- endif %}
 
     # Mount frontend static files (only serves if dist/ exists)
     mount_frontend(app)
