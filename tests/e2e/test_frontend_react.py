@@ -95,6 +95,10 @@ class TestMinimal:
     def test_npmrc_release_age(self):
         content = (self.dest / ".npmrc").read_text()
         assert "minimum-release-age=10080" in content
+        # pnpm 11+ reads the setting (and allowBuilds) only from here.
+        workspace = (self.dest / "pnpm-workspace.yaml").read_text()
+        assert "minimumReleaseAge: 10080" in workspace
+        assert "allowBuilds:" in workspace
 
     def test_dockerfile_caddy_nonroot(self):
         content = (self.dest / "Dockerfile").read_text()

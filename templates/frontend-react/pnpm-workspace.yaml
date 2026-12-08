@@ -1,0 +1,8 @@
+# pnpm 11 reads its settings from here, not from .npmrc (kept for pnpm 10).
+# Install only versions published at least 7 days ago (minutes).
+minimumReleaseAge: 10080
+# pnpm 11 refuses to install while a dependency's build script is unreviewed.
+allowBuilds:
+  '@biomejs/biome': true
+  esbuild: true
+  msw: false
