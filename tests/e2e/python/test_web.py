@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from tests.e2e.helpers import BASE_ANSWERS, assert_suites_have_tests, assert_bootstrap_target, assert_exclude_newer_stamped, assert_files_absent, assert_files_exist, assert_no_raw_jinja, assert_symlink
+from tests.e2e.helpers import BASE_ANSWERS, assert_ci_cancels_superseded_runs, assert_suites_have_tests, assert_bootstrap_target, assert_exclude_newer_stamped, assert_files_absent, assert_files_exist, assert_no_raw_jinja, assert_symlink
 
 pytestmark = pytest.mark.python_web
 
@@ -68,6 +68,13 @@ class TestMinimal:
 
     def test_no_publish_workflow(self):
         assert_files_absent(self.dest, [".github/workflows/publish.yml"])
+
+    def test_ci_cancels_superseded_runs(self):
+        assert_ci_cancels_superseded_runs(self.dest)
+
+    def test_ci_has_no_database_service(self):
+        content = (self.dest / ".github/workflows/ci.yml").read_text()
+        assert "services:" not in content
 
     def test_no_raw_jinja(self):
         assert_no_raw_jinja(self.dest)
@@ -196,6 +203,19 @@ class TestPostgres:
         assert "async_session" in content
         assert "SELECT 1" in content
         assert "MIN_SCHEMA_REVISION" in content
+
+    def test_ci_runs_integration_tests_on_postgres(self):
+        content = (self.dest / ".github/workflows/ci.yml").read_text()
+        assert "postgres:16" in content
+        assert "TEST_DATABASE_URL" in content
+        assert_files_exist(self.dest, [
+            "tests/integration/conftest.py", "tests/integration/test_database.py",
+        ])
+
+    def test_clock_is_pinnable(self):
+        assert "time-machine" in (self.dest / "pyproject.toml").read_text()
+        assert "frozen_clock" in (self.dest / "tests/conftest.py").read_text()
+        assert_files_exist(self.dest, ["tests/unit/test_dates_are_pinned.py"])
 
     def test_justfile_has_migration_targets(self):
         content = (self.dest / "justfile").read_text()

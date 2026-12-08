@@ -94,7 +94,15 @@ Tests are organized by type:
 - `tests/e2e/` — end-to-end tests
 
 Use `@pytest.mark.external` for tests that hit external services. These run via `just test-external`.
-{% if execution_model != "cli" %}
+
+A test whose result depends on today's date takes the `frozen_clock` fixture
+(`tests/conftest.py`), which pins the clock to `FIXED_NOW`. `just gate` fails on
+a test file that names a calendar date without pinning the clock.
+{% if include_database and execution_model != 'cli' %}
+Integration tests that take the `database` fixture run against a real, migrated
+database (`tests/integration/conftest.py`).{% if database_type == "postgres" %} Set `TEST_DATABASE_URL` to a scratch
+Postgres database to run them locally; CI provides one.{% endif %}
+{% endif %}{% if execution_model != "cli" %}
 ## Docker
 
 ```sh

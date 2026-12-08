@@ -58,6 +58,8 @@ exclude-newer = "@MIN_RELEASE_AGE_CUTOFF@"
 [dependency-groups]
 dev = [
     "pytest>=8.0",
+    # Pins the clock for date-dependent tests (the frozen_clock fixture).
+    "time-machine>=2.16",
     # Provides the HTTP backend that starlette's TestClient needs.
     "starlette[full]",
     "ruff>=0.8",

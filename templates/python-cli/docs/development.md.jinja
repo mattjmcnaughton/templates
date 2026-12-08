@@ -58,6 +58,10 @@ Tests are organized by type:
 
 Use `@pytest.mark.external` for tests that hit external services. These run via `just test-external`.
 
+A test whose result depends on today's date takes the `frozen_clock` fixture
+(`tests/conftest.py`), which pins the clock to `FIXED_NOW`. `just gate` fails on
+a test file that names a calendar date without pinning the clock.
+
 ## Building
 
 ```sh
