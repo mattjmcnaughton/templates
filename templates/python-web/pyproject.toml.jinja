@@ -46,6 +46,16 @@ dependencies = [
 [project.urls]
 Repository = "https://github.com/{{ author_name | lower | replace(' ', '-') }}/{{ project_name }}"
 
+[tool.hatch.build.targets.wheel]
+packages = ["src/{{ package_name }}"]
+# Ship only the built SPA from web/frontend/, never its sources or node_modules.
+exclude = ["src/{{ package_name }}/web/frontend/**"]
+
+[tool.hatch.build]
+# dist/ is gitignored, which hatch would otherwise honour.
+artifacts = ["src/{{ package_name }}/web/frontend/dist/**"]
+exclude = ["**/node_modules/**", "**/*.tsbuildinfo"]
+
 [tool.uv]
 # Supply-chain hardening: refuse to resolve any distribution published less than
 # seven days before this project was scaffolded. uv requires a concrete RFC 3339

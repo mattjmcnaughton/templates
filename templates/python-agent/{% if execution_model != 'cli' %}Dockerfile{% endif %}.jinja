@@ -1,18 +1,40 @@
-## Stage 1: Dependencies
+{% if execution_model == 'web' -%}
+## Frontend
+FROM node:lts-slim AS frontend
+
+WORKDIR /frontend
+COPY src/{{ package_name }}/web/frontend/ ./
+# Until frontend-react is scaffolded into web/frontend/ there is nothing to build,
+# and the backend serves only its API.
+RUN if [ -f package.json ]; then \
+        npm install --global pnpm && pnpm install --frozen-lockfile && pnpm build; \
+    else \
+        mkdir -p dist; \
+    fi
+
+{% endif -%}
+## Dependencies
 FROM python:3.12-slim AS deps
 
-COPY --from=ghcr.io/astral-sh/uv:0.7 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.12 /uv /usr/local/bin/uv
+# Use the image's own Python, which the production stage has at the same path.
+ENV UV_PYTHON_DOWNLOADS=never UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 
 WORKDIR /app
-COPY pyproject.toml uv.lock ./
-RUN uv sync --no-dev --frozen
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --no-dev --frozen --no-install-project
 
-## Stage 2: Build
+## Build
 FROM deps AS build
 
 COPY . .
+{% if execution_model == 'web' -%}
+COPY --from=frontend /frontend/dist src/{{ package_name }}/web/frontend/dist
+{% endif -%}
+# Install the project itself into the virtualenv.
+RUN uv sync --no-dev --frozen --no-editable
 
-## Stage 3: Production
+## Production
 FROM python:3.12-slim AS production
 
 LABEL org.opencontainers.image.title="{{ project_name }}"
@@ -21,10 +43,12 @@ LABEL org.opencontainers.image.description="{{ project_description }}"
 RUN groupadd --gid 1000 app && useradd --uid 1000 --gid 1000 --create-home app
 
 WORKDIR /app
-COPY --from=build --chown=app:app /app /app
+COPY --from=build --chown=app:app /app/.venv /app/.venv
+ENV PATH="/app/.venv/bin:$PATH"
 
 USER app
 
 EXPOSE 8000
 
-CMD ["uv", "run", "uvicorn", "{{ package_name }}.app:app", "--host", "0.0.0.0", "--port", "8000"]
+# Access logs are off: query strings can carry OAuth codes and other secrets.
+CMD ["uvicorn", "{{ package_name }}.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

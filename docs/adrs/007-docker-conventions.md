@@ -23,6 +23,11 @@ All Dockerfiles use a three-stage build:
 2. **build** — compile/bundle the application
 3. **production** — minimal runtime image, copy built artifacts only
 
+Templates that serve a bundled frontend (`python-web`, `python-agent` in web mode)
+add a **frontend** stage first that builds the SPA, so the image serves what it
+ships. Python images run the app from the project virtualenv (`/app/.venv/bin`),
+installed with `--no-editable`; the production stage has no uv.
+
 ### Base Images
 
 | Language | Base Image |

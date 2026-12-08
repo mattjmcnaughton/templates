@@ -26,6 +26,7 @@ CORE_FILES = [
     f"src/{PKG}/web/frontend/README.md",
     "tests/__init__.py", "tests/conftest.py",
     "tests/unit/__init__.py", "tests/integration/__init__.py", "tests/e2e/__init__.py",
+    "tests/unit/test_serve.py",
     "docs/adrs/.gitkeep", "docs/architecture.md", "docs/development.md", "docs/api.md",
 ]
 
@@ -192,6 +193,12 @@ class TestPostgres:
         content = (self.dest / f"src/{PKG}/routers/health.py").read_text()
         assert "async_session" in content
         assert "SELECT 1" in content
+        assert "MIN_SCHEMA_REVISION" in content
+
+    def test_justfile_has_migration_targets(self):
+        content = (self.dest / "justfile").read_text()
+        assert "migrate:" in content
+        assert "migration message:" in content
 
     def test_architecture_mentions_frontend(self):
         content = (self.dest / "docs/architecture.md").read_text()
