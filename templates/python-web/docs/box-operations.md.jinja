@@ -1,0 +1,133 @@
+# Deploying {{ project_name }} to an Amp Box
+
+{{ project_name }} deploys as one deployment on an [Amp Box](https://ampcode.com/docs/boxes).
+`amp boxes deploy` builds a self-contained release in the orb it runs in and the Box
+switches to it; the Box never builds and never sees the source tree.
+
+## What runs where
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| Build | The orb running `amp boxes deploy` | `scripts/box-build.sh` builds a relocatable CPython 3.12, the locked runtime dependencies and the {{ package_name }} wheel with the built SPA into `box-release/`. |
+| Web service | Box deployment, service `web` | Defined in `.amp/box.yaml`. Uvicorn access logs are off, because query strings can carry OAuth codes. |
+| Deploy target | `.amp/box-deploy.json` | Written by the first deploy: Box, deployment name, branch and domain. Commit it. |
+{%- if include_database and database_type == "postgres" %}
+| Database | Neon Postgres | `{{ package_name }}_owner` runs migrations from an orb and never reaches the Box. `{{ package_name }}_app` is the restricted runtime login in the Box's `DATABASE_URL`. |
+{%- elif include_database %}
+| Database | SQLite in `$AMP_DEPLOYMENT_DATA_DIRECTORY/data.db` | Survives redeploys. The service runs `alembic upgrade head` on every start. |
+{%- endif %}
+
+## First deploy
+
+Pick or create a Box (one Box hosts many apps), then from this checkout:
+
+```sh
+amp boxes deploy --on <namespace>/<box> --name {{ project_name }}
+# optionally --domain {{ project_name }}.<your domain> and --private
+```
+
+Commit and push the `.amp/box-deploy.json` it writes. Set configuration (below), then
+deploy again.
+
+## Configuration
+
+Configuration lives on the deployment, never in Git. From an orb, set it with
+`manage_amp` (topics `secrets` and `environment_variables`, scope `box`, with the Box
+and deployment); changes take effect on the next deploy. Amp sets `PORT`,
+`AMP_DEPLOYMENT_URL` and `AMP_DEPLOYMENT_DATA_DIRECTORY` itself.
+{%- if include_database and database_type == "postgres" %}
+
+- Secret `DATABASE_URL`: the `{{ package_name }}_app` URL on Neon's direct (not pooled)
+  endpoint, `postgresql+asyncpg://{{ package_name }}_app:<password>@<endpoint>/<db>?ssl=verify-full`.
+  `.amp/box.yaml` points `PGSSLROOTCERT` at the system CA bundle.
+
+## Database: Neon with a restricted runtime role
+
+Create a Neon project (Postgres 17, the region nearest the Box). Its default role
+becomes `{{ package_name }}_owner`: it owns the schema and runs migrations, and its
+credential stays in orbs. The app connects as `{{ package_name }}_app`, which can read
+and write rows but cannot change the schema, so a compromised or buggy app cannot run
+DDL. As the owner, once:
+
+```sql
+CREATE ROLE {{ package_name }}_app LOGIN PASSWORD '<generated>';
+GRANT USAGE ON SCHEMA public TO {{ package_name }}_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {{ package_name }}_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {{ package_name }}_app;
+-- Tables and sequences the owner creates later get the same grants.
+ALTER DEFAULT PRIVILEGES FOR ROLE {{ package_name }}_owner IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {{ package_name }}_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE {{ package_name }}_owner IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO {{ package_name }}_app;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+```
+
+Check it: as `{{ package_name }}_app`, `CREATE TABLE probe (id int)` must fail with
+`permission denied for schema public`.
+
+Migrate from an orb with the owner credential, never from the Box:
+
+```sh
+PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt \
+DATABASE_URL="<{{ package_name }}_owner asyncpg URL with ?ssl=verify-full>" \
+just migrate
+```
+{%- endif %}
+
+## Deploying
+
+Deploys ship pushed code only. Follow these steps in order for every deploy:
+
+1. **Ship only tested code.** The commit you mean to deploy is on `main` and its CI
+   passed.
+2. **Bring the deploy branch up to date.** If `.amp/box-deploy.json` deploys a branch
+   other than `main`, merge tested `main` into it and push it first:
+   `git fetch origin && git switch <branch> && git merge origin/main && git push`.
+   Otherwise `amp boxes deploy` ships whatever that branch last held.
+3. **Order the migration against the switch,** so `/readyz` never fails:
+   - *Expand-only* migrations (new tables, nullable or defaulted columns, indexes)
+     go **before** the deploy. The running code ignores what it doesn't know, and
+     `/readyz` accepts a database ahead of the code's `MIN_SCHEMA_REVISION`.
+   - *Contract* migrations (dropping or renaming a column, `NOT NULL` on an existing
+     column, narrowing a type) take two deploys. First deploy code that works on
+     both the old and the new schema, then migrate, then remove the old path in a
+     later change.
+   - Never deploy code whose `MIN_SCHEMA_REVISION` is ahead of the database: it
+     answers 503 `schema incompatible` until you migrate.
+{%- if include_database and database_type == "sqlite" %}
+   - Here the service migrates on start, so the new code and its migration switch
+     together. The same rules hold: a contract migration still needs the
+     both-schemas deploy first.
+{%- endif %}
+4. **Deploy:** `amp boxes deploy`.
+5. **Confirm the deployed tree contains your commit,** then that it is ready:
+
+   ```sh
+   amp boxes deployments <namespace>/<box>   # status "ready", deployedCommitSHA
+   git fetch origin && git merge-base --is-ancestor <your commit> <deployedCommitSHA> && echo contained
+   curl -s https://<deployment URL>/readyz   # {"status":"ready"}
+   ```
+
+If the services do not come up, the deploy switches back to the previous release and
+fails; that release keeps serving.
+
+## Debugging
+
+```sh
+amp boxes deployments <namespace>/<box>            # status, ID, port, commit
+amp boxes exec <namespace>/<box> --deployment {{ project_name }} \
+  'curl -s localhost:<port>/healthz; echo; curl -s localhost:<port>/readyz'
+amp boxes exec <namespace>/<box> \
+  'sudo journalctl -u amp-box-deploy-<deployment-id>-svc-web.service -n 200 --no-pager -o cat'
+```
+{%- if include_database %}
+
+- `/readyz` `"database": "unreachable"`: check `DATABASE_URL`, the database's status
+  and TLS.
+- `/readyz` `"schema incompatible"`: the database is behind `MIN_SCHEMA_REVISION`;
+  run the migration.
+{%- endif %}
+
+Settings validation errors can echo configuration values, such as connection URLs.
+Redact logs before pasting them anywhere. If the deployment holds personal data, do
+not start Amp threads on it or turn on the review widget: both can read live data.

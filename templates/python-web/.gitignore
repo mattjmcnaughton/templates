@@ -42,6 +42,10 @@ Thumbs.db
 *.db
 *.sqlite3
 
+# Amp Box release (scripts/box-build.sh)
+box-release/
+.box-build/
+
 # Docker
 docker-compose.override.yml
 

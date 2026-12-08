@@ -1,0 +1,30 @@
+# Amp Box deployment: see docs/box-operations.md.
+{%- if include_database and database_type == "postgres" %}
+# Migrations run separately with the database owner's credential; this service
+# only ever receives the restricted runtime DATABASE_URL.
+{%- endif %}
+build: bash scripts/box-build.sh
+source: false
+artifacts: [box-release]
+services:
+  web:
+    cwd: box-release
+    env:
+      PYTHONPATH: site
+      PYTHONNOUSERSITE: "1"
+{%- if include_database and database_type == "postgres" %}
+      PGSSLROOTCERT: /etc/ssl/certs/ca-certificates.crt
+{%- endif %}
+{%- if include_database and database_type == "sqlite" %}
+    # The database lives in the deployment's data directory, which survives
+    # redeploys; the release directory does not.
+    command: >-
+      sh -c 'export DATABASE_URL="sqlite+aiosqlite:///$AMP_DEPLOYMENT_DATA_DIRECTORY/data.db"
+      && python/bin/python3 -m alembic upgrade head
+      && exec python/bin/python3 -m uvicorn {{ package_name }}.app:app --host 0.0.0.0
+      --port "$PORT" --proxy-headers --no-access-log --timeout-graceful-shutdown 30'
+{%- else %}
+    command: >-
+      python/bin/python3 -m uvicorn {{ package_name }}.app:app --host 0.0.0.0
+      --port $PORT --proxy-headers --no-access-log --timeout-graceful-shutdown 30
+{%- endif %}

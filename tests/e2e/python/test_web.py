@@ -30,6 +30,7 @@ CORE_FILES = [
     "tests/unit/__init__.py", "tests/integration/__init__.py", "tests/e2e/__init__.py",
     "tests/unit/test_serve.py",
     "docs/adrs/.gitkeep", "docs/architecture.md", "docs/development.md", "docs/api.md",
+    "scripts/box-build.sh", ".amp/box.yaml", "docs/box-operations.md",
 ]
 
 DB_FILES = [
@@ -211,6 +212,13 @@ class TestPostgres:
         assert_files_exist(self.dest, [
             "tests/integration/conftest.py", "tests/integration/test_database.py",
         ])
+
+    def test_box_runbook_covers_the_runtime_role(self):
+        content = (self.dest / "docs/box-operations.md").read_text()
+        assert "my_test_project_app" in content
+        assert "REVOKE CREATE ON SCHEMA public FROM PUBLIC" in content
+        assert "merge-base --is-ancestor" in content
+        assert "PGSSLROOTCERT" in (self.dest / ".amp/box.yaml").read_text()
 
     def test_clock_is_pinnable(self):
         assert "time-machine" in (self.dest / "pyproject.toml").read_text()

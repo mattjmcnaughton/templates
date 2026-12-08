@@ -129,6 +129,7 @@ Backend and frontend run as separate processes:
 - **Health endpoints:** Always included.
 - **Observability:** OpenTelemetry always included.
 - **Dockerfile:** Always included.
+- **Amp Box deploy:** Always included: `scripts/box-build.sh` builds a relocatable release (CPython, locked dependencies, the wheel with the built SPA), `.amp/box.yaml` runs it, and `docs/box-operations.md` is the runbook (Neon with a restricted runtime role for Postgres, deploy-branch and migration ordering). SQLite projects keep the database in `AMP_DEPLOYMENT_DATA_DIRECTORY` and migrate on start.
 - **docker-compose:** Always included. Runs backend + frontend; adds postgres if enabled.
 - **CI:** Runs `gate-expensive`. Does not run `gate-external`.
 - **No nginx.** Dev server proxy for local development.
