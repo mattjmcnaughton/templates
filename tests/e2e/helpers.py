@@ -101,3 +101,11 @@ def assert_suites_have_tests(path: Path, suites: list[str]):
             if f.is_file() and ("test" in f.name or "spec" in f.name) and f.name != "__init__.py"
         ]
         assert found, f"test suite {suite} ships no tests"
+
+
+def assert_ci_cancels_superseded_runs(path: Path):
+    """Assert CI reads only, and a newer push cancels the older run on its ref."""
+    content = (path / ".github" / "workflows" / "ci.yml").read_text()
+    assert "permissions:\n  contents: read" in content
+    assert "group: ci-${{ github.ref }}" in content
+    assert "cancel-in-progress: true" in content

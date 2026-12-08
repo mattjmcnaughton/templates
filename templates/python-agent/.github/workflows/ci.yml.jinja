@@ -6,9 +6,37 @@ on:
   pull_request:
     branches: [main]
 
+# The workflow only reads the repository; it publishes and deploys nothing.
+permissions:
+  contents: read
+
+# A newer push replaces the older run on the same branch or pull request, so
+# Actions minutes go to the latest commit only.
+concurrency:
+  group: ci-{% raw %}${{ github.ref }}{% endraw %}
+  cancel-in-progress: true
+
 jobs:
   gate-expensive:
     runs-on: ubuntu-latest
+{%- if include_database and database_type == "postgres" and execution_model != "cli" %}
+    # The integration suite migrates and tests against this database
+    # (tests/integration/conftest.py).
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: {{ package_name }}_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/{{ package_name }}_test
+{%- endif %}
     steps:
       - uses: actions/checkout@v4
 

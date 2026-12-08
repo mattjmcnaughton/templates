@@ -70,6 +70,10 @@ The following concerns must be kept consistent across ALL templates. When modify
 - `_answers_file` — every `copier.yml` sets it, and every template ships a
   `{{ _copier_conf.answers_file }}.jinja` file. Setting the key alone is not enough:
   Copier only writes the answers file if the template renders one.
+- CI cost and safety — every workflow sets `permissions: contents: read` and
+  `concurrency: ci-${{ github.ref }}` with `cancel-in-progress: true`, and runs
+  `gate-expensive` as one job. Parallel jobs multiply billed minutes on private
+  repositories.
 - CI workflow shape — set up the toolchain, install `just`, run `just bootstrap`,
   then run `just gate-expensive`. Do not pass `--frozen`/`--frozen-lockfile` on the
   install: a freshly scaffolded project has no lockfile committed yet.

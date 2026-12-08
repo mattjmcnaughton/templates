@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# A newer push replaces the older run on the same branch or pull request, so
+# Actions minutes go to the latest commit only.
+concurrency:
+  group: ci-{% raw %}${{ github.ref }}{% endraw %}
+  cancel-in-progress: true
+
 jobs:
   ci:
     name: Gate
