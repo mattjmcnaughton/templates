@@ -20,7 +20,7 @@ CORE_FILES = [
     "src/components/.gitkeep", "src/hooks/.gitkeep",
     "src/lib/api.ts", "src/lib/config.ts", "src/lib/logging.ts", "src/lib/telemetry.ts",
     "src/services/index.ts",
-    "tests/unit/.gitkeep", "tests/integration/.gitkeep", "tests/e2e/.gitkeep",
+    "tests/unit/smoke.test.ts", "tests/integration/smoke.test.tsx", "tests/e2e/smoke.spec.ts",
     "docs/adrs/.gitkeep", "docs/architecture.md", "docs/development.md",
 ]
 
@@ -101,10 +101,10 @@ class TestMinimal:
 
     def test_justfile_pnpm(self):
         content = (self.dest / "justfile").read_text()
-        assert "pnpm biome format" in content
-        assert "pnpm vitest" in content
-        assert "pnpm exec playwright" in content
-        assert "pnpm next dev" in content
+        assert "pnpm run fmt" in content
+        assert "pnpm run test" in content
+        assert "pnpm run test-e2e" in content
+        assert "pnpm run dev" in content
 
     def test_health_no_db(self):
         content = (self.dest / "src/app/api/health/route.ts").read_text()

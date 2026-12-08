@@ -19,13 +19,14 @@ CORE_FILES = [
     "src/components/.gitkeep", "src/hooks/.gitkeep",
     "src/lib/api.ts",
     "public/vite.svg",
-    "tests/setup.ts", "tests/integration/.gitkeep", "tests/e2e/.gitkeep",
+    "tests/setup.ts", "tests/integration/render.test.tsx", "tests/e2e/smoke.spec.ts",
+    ".copier-answers.yml",
 ]
 
 # Files present ONLY in standalone builds
 STANDALONE_FILES = [
     "CLAUDE.md", "README.md", "LICENSE",
-    ".copier-answers.yml", ".editorconfig", ".gitignore", ".env.example",
+    ".editorconfig", ".gitignore", ".env.example",
     "Caddyfile", "Dockerfile", "docker-compose.yml",
     ".github/workflows/ci.yml",
     "docs/adrs/.gitkeep", "docs/architecture.md", "docs/development.md",
@@ -120,11 +121,11 @@ class TestMinimal:
 
     def test_justfile_targets(self):
         content = (self.dest / "justfile").read_text()
-        assert "pnpm biome format" in content
-        assert "pnpm vitest run src/" in content
-        assert "pnpm vitest run tests/integration" in content
-        assert "pnpm exec playwright" in content
-        assert "pnpm vite" in content
+        assert "pnpm run fmt" in content
+        assert "pnpm run test" in content
+        assert "pnpm run test-integration" in content
+        assert "pnpm run test-e2e" in content
+        assert "pnpm run dev" in content
 
     def test_gitignore_vite(self):
         content = (self.dest / ".gitignore").read_text()

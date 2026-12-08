@@ -18,7 +18,7 @@ COMMON_FILES = [
     "src/tools/index.ts",
     "src/services/index.ts",
     "src/config.ts", "src/logging.ts",
-    "tests/unit/.gitkeep", "tests/integration/.gitkeep", "tests/e2e/.gitkeep",
+    "tests/unit/smoke.test.ts", "tests/integration/smoke.test.ts", "tests/e2e/smoke.test.ts",
     "docs/adrs/.gitkeep", "docs/architecture.md", "docs/development.md",
 ]
 
@@ -197,7 +197,7 @@ class TestPiAiService:
     def test_justfile_has_dev(self):
         content = (self.dest / "justfile").read_text()
         assert "dev:" in content
-        assert "bun --watch" in content
+        assert "bun run dev" in content
 
 
 class TestLangchainWeb:
@@ -247,8 +247,8 @@ class TestLangchainWeb:
 
     def test_justfile_pnpm(self):
         content = (self.dest / "justfile").read_text()
-        assert "pnpm biome" in content
-        assert "pnpm next dev" in content
+        assert "pnpm run fmt" in content
+        assert "pnpm run dev" in content
 
     def test_npmrc_release_age(self):
         content = (self.dest / ".npmrc").read_text()

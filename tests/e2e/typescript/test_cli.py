@@ -16,7 +16,7 @@ CORE_FILES = [
     "src/index.ts", "src/config.ts", "src/logging.ts",
     "src/commands/index.ts", "src/commands/example.ts",
     "src/services/index.ts",
-    "tests/unit/.gitkeep", "tests/integration/.gitkeep", "tests/e2e/.gitkeep",
+    "tests/unit/smoke.test.ts", "tests/integration/smoke.test.ts", "tests/e2e/smoke.test.ts",
     "docs/adrs/.gitkeep", "docs/architecture.md", "docs/development.md",
 ]
 

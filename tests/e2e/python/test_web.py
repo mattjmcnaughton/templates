@@ -1,5 +1,7 @@
 """E2E tests for the python-web template."""
 
+import re
+
 import pytest
 
 from tests.e2e.helpers import BASE_ANSWERS, assert_suites_have_tests, assert_bootstrap_target, assert_exclude_newer_stamped, assert_files_absent, assert_files_exist, assert_no_raw_jinja, assert_symlink
@@ -218,7 +220,8 @@ class TestPostgres:
         assert "run_sync" in content
         # The URL must not be downgraded to a sync driver the project lacks.
         assert 'replace("+asyncpg"' not in content
-        assert "engine_from_config(\n" not in content
+        # No sync engine (``async_engine_from_config`` contains the sync name).
+        assert not re.search(r"(?<!async_)engine_from_config\(", content)
 
     def test_alembic_versions_are_committed(self):
         content = (self.dest / ".gitignore").read_text()

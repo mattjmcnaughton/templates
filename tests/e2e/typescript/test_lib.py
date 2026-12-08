@@ -29,7 +29,7 @@ class TestMinimal:
             ".copier-answers.yml", ".editorconfig", ".gitignore",
             ".github/workflows/ci.yml",
             "src/index.ts",
-            "tests/unit/.gitkeep", "tests/integration/.gitkeep", "tests/e2e/.gitkeep",
+            "tests/unit/smoke.test.ts", "tests/integration/smoke.test.ts", "tests/e2e/smoke.test.ts",
             "docs/adrs/.gitkeep", "docs/architecture.md", "docs/development.md",
         ])
 
@@ -69,9 +69,9 @@ class TestMinimal:
 
     def test_justfile_targets(self):
         content = (self.dest / "justfile").read_text()
-        assert "bunx biome format" in content
-        assert "bunx tsc --noEmit" in content
-        assert "bun test tests/unit" in content
+        assert "bun run fmt" in content
+        assert "bun run typecheck" in content
+        assert "bun run test" in content
         assert "gate:" in content
 
     def test_no_env_example(self):

@@ -17,7 +17,7 @@ CORE_FILES = [
     "src/index.ts", "src/app.ts", "src/config.ts", "src/logging.ts", "src/telemetry.ts",
     "src/routers/index.ts", "src/routers/health.ts",
     "src/controllers/index.ts", "src/services/index.ts", "src/dtos/index.ts",
-    "tests/unit/.gitkeep", "tests/integration/.gitkeep", "tests/e2e/.gitkeep",
+    "tests/unit/smoke.test.ts", "tests/integration/smoke.test.ts", "tests/e2e/smoke.test.ts",
     "docs/adrs/.gitkeep", "docs/architecture.md", "docs/development.md", "docs/api.md",
 ]
 
@@ -86,7 +86,7 @@ class TestMinimal:
     def test_justfile_has_dev(self):
         content = (self.dest / "justfile").read_text()
         assert "dev:" in content
-        assert "bun --watch" in content
+        assert "bun run dev" in content
 
     def test_health_no_db_check(self):
         content = (self.dest / "src/routers/health.ts").read_text()
